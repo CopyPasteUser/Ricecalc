@@ -1115,21 +1115,34 @@ impl RicecalcApp {
             )
             .show(ctx, |ui| {
                 let avail_w = ui.available_width();
+                let gap = 10.0;
+                let sci = self.calc.mode == CalcMode::Scientific;
+                let cols = if sci { 7 } else { 4 };
+                let rows = 5;
+                let disp_reserved = 102.0;
+                let max_d_w = (avail_w - gap * (cols as f32 - 1.0)) / cols as f32;
+                let max_d_h = (ui.available_height() - disp_reserved - gap * (rows as f32 - 1.0))
+                    / rows as f32;
+                let d = max_d_w.min(max_d_h).max(40.0);
+                let grid_w = d * cols as f32 + gap * (cols as f32 - 1.0);
+                let left_pad = ((avail_w - grid_w) * 0.5).max(0.0);
+
                 let (expr_rect, _) =
                     ui.allocate_exact_size(Vec2::new(avail_w, 20.0), Sense::hover());
+                let right_x = expr_rect.left() + left_pad + grid_w - 8.0;
                 ui.painter().text(
-                    Pos2::new(expr_rect.right() - 8.0, expr_rect.center().y),
+                    Pos2::new(right_x, expr_rect.center().y),
                     Align2::RIGHT_CENTER,
                     &self.calc.expr_line,
                     FontId::proportional(14.0),
                     p.subtle,
                 );
                 let display = self.localized_display();
-                let fs = display_font_size(&display, avail_w, 56.0);
+                let fs = display_font_size(&display, grid_w, 56.0);
                 let (disp_rect, _) =
                     ui.allocate_exact_size(Vec2::new(avail_w, 72.0), Sense::hover());
                 ui.painter().text(
-                    Pos2::new(disp_rect.right() - 8.0, disp_rect.center().y),
+                    Pos2::new(right_x, disp_rect.center().y),
                     Align2::RIGHT_CENTER,
                     display,
                     FontId::proportional(fs),
@@ -1140,16 +1153,6 @@ impl RicecalcApp {
                     },
                 );
                 ui.add_space(10.0);
-
-                let gap = 10.0;
-                let sci = self.calc.mode == CalcMode::Scientific;
-                let cols = if sci { 7 } else { 4 };
-                let rows = 5;
-                let max_d_w = (ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32;
-                let max_d_h = (ui.available_height() - gap * (rows as f32 - 1.0)) / rows as f32;
-                let d = max_d_w.min(max_d_h).max(40.0);
-                let grid_w = d * cols as f32 + gap * (cols as f32 - 1.0);
-                let left_pad = ((ui.available_width() - grid_w) * 0.5).max(0.0);
 
                 let angle_lbl = if self.calc.angle == AngleUnit::Deg {
                     "DEG"
@@ -1625,17 +1628,45 @@ fn win_flat_btn(
         ),
         StrokeKind::Inside,
     );
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        label,
-        FontId::proportional(if role == WinBtnRole::Digit {
-            19.0
-        } else {
-            14.5
-        }),
-        fg,
-    );
+    if label == "⌫" {
+        let c = rect.center();
+        let st = Stroke::new(1.5_f32, fg);
+        let pts = vec![
+            Pos2::new(c.x - 10.0, c.y),
+            Pos2::new(c.x - 4.0, c.y - 6.0),
+            Pos2::new(c.x + 9.0, c.y - 6.0),
+            Pos2::new(c.x + 9.0, c.y + 6.0),
+            Pos2::new(c.x - 4.0, c.y + 6.0),
+            Pos2::new(c.x - 10.0, c.y),
+        ];
+        painter.add(egui::Shape::line(pts, st));
+        painter.line_segment(
+            [
+                Pos2::new(c.x - 1.0, c.y - 3.0),
+                Pos2::new(c.x + 5.0, c.y + 3.0),
+            ],
+            st,
+        );
+        painter.line_segment(
+            [
+                Pos2::new(c.x + 5.0, c.y - 3.0),
+                Pos2::new(c.x - 1.0, c.y + 3.0),
+            ],
+            st,
+        );
+    } else {
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            label,
+            FontId::proportional(if role == WinBtnRole::Digit {
+                19.0
+            } else {
+                14.5
+            }),
+            fg,
+        );
+    }
     if !enabled && let Some(tip) = disabled_tip {
         resp.on_disabled_hover_text(tip)
     } else {
