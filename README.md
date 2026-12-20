@@ -1,0 +1,127 @@
+<div align="center">
+
+<img src="assets/icons/ricecalc-128.png" alt="RiceCalc application icon" width="88">
+
+# RiceCalc
+
+**A small Rust calculator with three desktop personalities.**
+
+A lightweight Linux calculator (Rust + egui) that looks like Windows 10 Calculator, XP
+`calc.exe` or the macOS Calculator, and follows the rice of
+[RiceBowl](https://github.com/CopyPasteUser/Ricebowl).
+Part of the Riceware suite, next to [RiceField](https://github.com/CopyPasteUser/Ricefield),
+[Taskotto](https://github.com/CopyPasteUser/Taskotto),
+[Ricepaper](https://github.com/CopyPasteUser/Ricepaper) and
+[RiceView](https://github.com/CopyPasteUser/Riceview).
+
+[Features](#features) - [Skins](#skins) - [Shortcuts](#shortcuts) - [Install](#install) - [Configuration](#configuration)
+
+**Linux** - **X11 and Wayland** - **MIT licensed**
+
+</div>
+
+| Windows 10 | XP Luna | macOS |
+| :---: | :---: | :---: |
+| [![Windows 10 skin](docs/screenshots/windows10.png)](docs/screenshots/windows10.png) | [![XP Luna skin](docs/screenshots/luna.png)](docs/screenshots/luna.png) | [![macOS skin](docs/screenshots/macos.png)](docs/screenshots/macos.png) |
+
+Every picture is an unedited capture of the running app.
+
+## Features
+
+- **Standard mode (exact decimal arithmetic):** built on `rust_decimal` so `0.1 + 0.2 = 0.3`
+  with zero floating-point artefacts. Supports `+`, `−`, `×`, `÷`, `%`, `±`, `1/x`, `x²`, `√x`,
+  `CE`, `C`, Backspace, chained operations and repeat `=`.
+- **Scientific mode:** recursive-descent expression evaluator with operator precedence and
+  parentheses `(` `)`. Includes `DEG` / `RAD`, `sin`, `cos`, `tan`, `ln`, `log`, `x^y`, `10^x`,
+  `e^x`, `n!`, `π`, `e`, `x²`, `1/x` and `√x`.
+- **Memory:** `MC`, `MR`, `MS`, `M+`, `M−` (with `MC`/`MR` honestly disabled when memory is
+  empty, and the classic `M` indicator box on the Luna skin).
+- **History:** collapsible side panel storing the last 50 calculations; click any entry to
+  recall its result, or clear the list.
+- **Full keyboard input & Copy/Paste:** digits, operators, parentheses, `Enter`, `Backspace`,
+  `Delete`, `Escape`, `Ctrl+C` / `Ctrl+V` (paste accepts both `.` and `,` decimal separators).
+- **Live dark mode:** follows the desktop's XDG Portal `org.freedesktop.appearance color-scheme`
+  via `gdbus monitor` (`PR_SET_PDEATHSIG` + killed on drop), with `gsettings` and `GTK_THEME`
+  fallbacks; explicit Light/Dark wins. Luna stays light, like Windows XP.
+- **English & German UI:** follows `LC_ALL` / `LC_MESSAGES` / `LANG` or manual choice; German uses
+  formal "Sie", decimal comma `,`, and `Strg` / `Umschalt` / `Entf` shortcut labels. A unit test
+  enforces that every UI string has a German translation.
+- **Accessibility & Identity:** AccessKit names on every button; original blue Riceware-family
+  icon (`assets/icons/`, SVG + small SVG + 16–256 px PNGs); Wayland app id `ricecalc` matching
+  `ricecalc.desktop`.
+- **Fast startup:** fonts and the initial portal check run off the first frame (~65 ms median
+  to first frame on live Wayland in release mode).
+
+## Shortcuts
+
+Labels show `Ctrl` (German UI shows `Strg` / `Umschalt` / `Entf`).
+
+| Shortcut | Action |
+| :--- | :--- |
+| `0–9`, `.` / `,`, `+ - * /` | Enter digits and operators |
+| `( )`, `^`, `%` | Parentheses, power (Scientific), percent |
+| `Enter` / `=` | Equals (repeat `=` repeats last operation) |
+| `Backspace` | Delete last character |
+| `Del` | Clear entry (`CE`) |
+| `Esc` | Clear all (`C`) |
+| `Ctrl+C` / `Ctrl+V` | Copy / Paste |
+| `Ctrl+1` / `Ctrl+2` | Standard / Scientific mode |
+| `Ctrl+H` | Toggle history panel |
+| `F1` | Keyboard shortcuts |
+| `Ctrl+Q` | Quit |
+
+## Skins
+
+- **Windows 10**: Calculator app style — flat modern keypad, mode switcher, memory row, blue
+  `=` button, vector Backspace icon and collapsible History panel. Complete light and dark palettes.
+- **Luna**: XP `calc.exe` style — beige menu bar (`Edit` / `View` / `Help`), sunken white
+  display, sunken `M` box, 3D bevel raised buttons with blue digits and dark-red operators. Stays
+  light, like XP.
+- **Mac (Meridian)**: macOS Calculator style — round circular buttons, double-wide pill `0`,
+  warm orange operators (`÷`, `×`, `−`, `+`, `=`) and crisp light/dark palettes.
+- **System**: follows the active RiceBowl rice live: explicit `RICEBOWL_RICE` / `RICEBOWL_THEME`,
+  then `base_theme` from `RICEBOWL_RICEFIELD_THEME_FILE`, then `RICEBOWL_DE_RECIPE`, falling back
+  to Windows 10.
+
+### What is approximate
+
+The skins are original drawings that imitate the layout and colours of their models. They do not
+use any Microsoft or Apple assets, fonts or logos, and they are not pixel-exact copies.
+Window title bars and window buttons come from the compositor (the rice), not from RiceCalc.
+While Standard mode uses exact decimal arithmetic (`rust_decimal`), Scientific mode evaluates
+expressions in `f64` formatted to 12 significant digits. Programmer, date-calculation and unit
+converter modes are not included in v1.
+
+## Install
+
+Needs a current [Rust toolchain](https://rustup.rs/) and an X11 or Wayland session.
+
+```bash
+git clone https://github.com/CopyPasteUser/Ricecalc.git
+cd Ricecalc
+./install.sh     # cargo install to ~/.cargo/bin, desktop entry and icons in ~/.local/share
+ricecalc
+```
+
+Develop with `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`.
+
+## Configuration
+
+Settings live in `~/.config/ricecalc/config.toml` (skin, language, appearance, mode, angle unit,
+history visibility).
+Environment overrides: `RICEBOWL_RICE=<windows10|luna|macos>` selects a skin;
+`RICEBOWL_COLOR_SCHEME=prefer-dark` requests dark mode while Appearance is set to Automatic.
+
+## Dependencies
+
+No GTK dependency is pulled in.
+
+- `eframe` / `egui` 0.33 (`glow`, `x11`, `wayland`, `accesskit`) — matches Ricepaper and RiceView.
+- `rust_decimal` 1 — exact base-10 arithmetic for Standard mode.
+- `libc` 0.2 — `PR_SET_PDEATHSIG` for the `gdbus monitor` child in `system_scheme.rs`.
+- `serde` / `toml` — configuration persistence.
+
+## License
+
+RiceCalc is independent of Microsoft and Apple. All bundled graphics are original.
+MIT licensed.
