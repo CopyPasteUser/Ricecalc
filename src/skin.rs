@@ -1,5 +1,5 @@
 //! Skin tokens: palettes (light and dark), fonts, egui visuals and menu
-//! styles for the Windows 10, Luna and Mac looks. All colours are original
+//! styles for the Windows 10, Luna, Mac and Phantom (noir-comic) looks. All colours are original
 //! approximations; no assets of the imitated systems are used.
 use crate::config::Theme;
 use eframe::egui::{
@@ -26,6 +26,10 @@ pub struct Palette {
     pub menu_hl_text: Color32,
     pub error: Color32,
     pub radius: u8,
+    /// Hover fill for the accent colour (Phantom only; otherwise equals `sel_bg`).
+    pub accent_hover: Color32,
+    /// Noir-comic skin: hard contours and a red active fill.
+    pub phantom: bool,
 }
 
 pub fn rgb(hex: u32) -> Color32 {
@@ -57,6 +61,8 @@ pub fn palette(skin: Theme, dark: bool) -> Palette {
             menu_hl_text: Color32::WHITE,
             error: rgb(0xA00000),
             radius: 3,
+            accent_hover: rgb(0x316AC5),
+            phantom: false,
         },
         (Theme::Macos, false) => Palette {
             dark: false,
@@ -75,6 +81,8 @@ pub fn palette(skin: Theme, dark: bool) -> Palette {
             menu_hl_text: Color32::WHITE,
             error: rgb(0xD70015),
             radius: 8,
+            accent_hover: rgb(0xFF9F0A),
+            phantom: false,
         },
         (Theme::Macos, true) => Palette {
             dark: true,
@@ -93,6 +101,48 @@ pub fn palette(skin: Theme, dark: bool) -> Palette {
             menu_hl_text: Color32::WHITE,
             error: rgb(0xFF6961),
             radius: 8,
+            accent_hover: rgb(0xFF9F0A),
+            phantom: false,
+        },
+        (Theme::Phantom, true) => Palette {
+            dark: true,
+            chrome: rgb(0x0A0A0C),
+            menu_bar: rgb(0x141418),
+            display_bg: rgb(0x0A0A0C),
+            panel_bg: rgb(0x141418),
+            text: Color32::WHITE,
+            subtle: rgb(0xB8B8C0),
+            border: Color32::WHITE,
+            sel_bg: rgb(0xD90416),
+            sel_fg: Color32::WHITE,
+            hover: rgb(0xFF1F33),
+            menu_bg: rgb(0x141418),
+            menu_hl: rgb(0xD90416),
+            menu_hl_text: Color32::WHITE,
+            error: rgb(0xFF4D5A),
+            radius: 0,
+            accent_hover: rgb(0xFF1F33),
+            phantom: true,
+        },
+        (Theme::Phantom, false) => Palette {
+            dark: false,
+            chrome: rgb(0xF5F5F5),
+            menu_bar: Color32::WHITE,
+            display_bg: rgb(0xF5F5F5),
+            panel_bg: Color32::WHITE,
+            text: rgb(0x0A0A0C),
+            subtle: rgb(0x4A4A52),
+            border: rgb(0x0A0A0C),
+            sel_bg: rgb(0xD90416),
+            sel_fg: Color32::WHITE,
+            hover: rgb(0xFF1F33),
+            menu_bg: Color32::WHITE,
+            menu_hl: rgb(0xD90416),
+            menu_hl_text: Color32::WHITE,
+            error: rgb(0xD90416),
+            radius: 0,
+            accent_hover: rgb(0xFF1F33),
+            phantom: true,
         },
         (_, true) => Palette {
             dark: true,
@@ -111,6 +161,8 @@ pub fn palette(skin: Theme, dark: bool) -> Palette {
             menu_hl_text: Color32::WHITE,
             error: rgb(0xFF99A4),
             radius: 2,
+            accent_hover: rgb(0x0078D7),
+            phantom: false,
         },
         (_, false) => Palette {
             dark: false,
@@ -129,6 +181,8 @@ pub fn palette(skin: Theme, dark: bool) -> Palette {
             menu_hl_text: Color32::BLACK,
             error: rgb(0xB00020),
             radius: 2,
+            accent_hover: rgb(0x0078D7),
+            phantom: false,
         },
     }
 }
@@ -230,6 +284,9 @@ pub fn apply_visuals(ctx: &egui::Context, skin: Theme, dark: bool) {
         spread: 0,
         color: Color32::from_black_alpha(if p.dark { 110 } else { 45 }),
     };
+    if skin == Theme::Phantom {
+        phantom_visuals(&mut visuals, &p);
+    }
     ctx.set_visuals(visuals);
     let size = ui_text_size(skin);
     ctx.style_mut(|style| {
@@ -245,6 +302,47 @@ pub fn apply_visuals(ctx: &egui::Context, skin: Theme, dark: bool) {
             }
         }
     });
+}
+
+/// Noir-comic widget look: square corners, hard contours, red active fill.
+fn phantom_visuals(visuals: &mut egui::Visuals, p: &Palette) {
+    let w = &mut visuals.widgets;
+    w.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.border);
+    w.noninteractive.bg_fill = p.panel_bg;
+    w.inactive.bg_fill = p.panel_bg;
+    w.inactive.weak_bg_fill = p.panel_bg;
+    w.inactive.bg_stroke = Stroke::new(1.0_f32, p.border);
+    w.hovered.bg_fill = p.accent_hover;
+    w.hovered.weak_bg_fill = p.accent_hover;
+    w.hovered.bg_stroke = Stroke::new(2.0_f32, p.border);
+    w.hovered.fg_stroke.color = p.sel_fg;
+    for v in [&mut w.active, &mut w.open] {
+        v.bg_fill = p.sel_bg;
+        v.weak_bg_fill = p.sel_bg;
+        v.bg_stroke = Stroke::new(2.0_f32, p.border);
+        v.fg_stroke.color = p.sel_fg;
+    }
+    visuals.window_stroke = Stroke::new(2.0_f32, p.border);
+    visuals.window_corner_radius = CornerRadius::ZERO;
+    visuals.menu_corner_radius = CornerRadius::ZERO;
+    visuals.window_shadow = Shadow::NONE;
+    visuals.popup_shadow = Shadow {
+        offset: [3, 3],
+        blur: 0,
+        spread: 0,
+        color: p.sel_bg,
+    };
+    visuals.selection.bg_fill = p.sel_bg;
+    visuals.selection.stroke = Stroke::new(1.0_f32, p.sel_fg);
+}
+
+/// Headings in the Phantom skin are bold-style uppercase; other skins keep the text.
+pub fn heading_text(skin: Theme, text: &str) -> String {
+    if skin == Theme::Phantom {
+        text.to_uppercase()
+    } else {
+        text.to_owned()
+    }
 }
 
 pub fn menu_bar_style(skin: Theme, dark: bool) -> StyleModifier {
@@ -296,6 +394,54 @@ mod tests {
         assert!(palette(Theme::Windows10, true).dark);
         assert!(palette(Theme::Macos, true).dark);
         assert!(!palette(Theme::Luna, true).dark, "XP had no dark mode");
+        assert!(palette(Theme::Phantom, true).dark);
+        assert!(!palette(Theme::Phantom, false).dark);
+    }
+
+    #[test]
+    fn phantom_palette_matches_spec() {
+        let d = palette(Theme::Phantom, true);
+        assert_eq!(d.chrome, rgb(0x0A0A0C));
+        assert_eq!(d.panel_bg, rgb(0x141418));
+        assert_eq!(d.border, Color32::WHITE);
+        assert_eq!(d.sel_bg, rgb(0xD90416));
+        assert_eq!(d.accent_hover, rgb(0xFF1F33));
+        assert_eq!(d.subtle, rgb(0xB8B8C0));
+        let l = palette(Theme::Phantom, false);
+        assert_eq!(l.chrome, rgb(0xF5F5F5));
+        assert_eq!(l.panel_bg, Color32::WHITE);
+        assert_eq!(l.border, rgb(0x0A0A0C));
+        assert_eq!(l.sel_bg, rgb(0xD90416));
+        assert_eq!(l.text, rgb(0x0A0A0C));
+        assert_eq!(l.subtle, rgb(0x4A4A52));
+        assert_eq!(d.radius, 0);
+        assert_eq!(l.radius, 0);
+    }
+
+    #[test]
+    fn phantom_visuals_are_square_with_red_selection() {
+        for dark in [true, false] {
+            let ctx = egui::Context::default();
+            apply_visuals(&ctx, Theme::Phantom, dark);
+            let v = ctx.style().visuals.clone();
+            assert_eq!(v.window_corner_radius, CornerRadius::ZERO);
+            assert_eq!(v.menu_corner_radius, CornerRadius::ZERO);
+            assert_eq!(v.widgets.inactive.corner_radius, CornerRadius::ZERO);
+            assert_eq!(v.widgets.active.corner_radius, CornerRadius::ZERO);
+            assert_eq!(v.selection.bg_fill, rgb(0xD90416));
+            assert_eq!(v.widgets.active.bg_fill, rgb(0xD90416));
+            assert_eq!(v.widgets.active.fg_stroke.color, Color32::WHITE);
+            assert_eq!(
+                v.panel_fill,
+                if dark { rgb(0x0A0A0C) } else { rgb(0xF5F5F5) }
+            );
+        }
+    }
+
+    #[test]
+    fn phantom_headings_are_uppercase_only_there() {
+        assert_eq!(heading_text(Theme::Phantom, "History"), "HISTORY");
+        assert_eq!(heading_text(Theme::Macos, "History"), "History");
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! The egui front end for RiceCalc: three genuinely distinct skins.
+//! The egui front end for RiceCalc: four genuinely distinct skins.
 //!
 //! * Windows 10: Calculator app style (flat grid, memory row, blue `=`, History panel).
 //! * Luna: XP calc.exe style (beige chrome, menu bar, sunken display, 3D bevel buttons).
@@ -48,6 +48,7 @@ pub struct RicecalcApp {
     system_dark: Option<bool>,
     initial_scheme_rx: Option<mpsc::Receiver<Option<bool>>>,
     _scheme_watcher: system_scheme::Watcher,
+    was_focused: bool,
 
     pub calc: CalcEngine,
     dialog: Option<Dialog>,
@@ -85,6 +86,7 @@ impl RicecalcApp {
             system_dark,
             initial_scheme_rx: Some(initial_scheme_rx),
             _scheme_watcher: system_scheme::Watcher::start(ctx.clone()),
+            was_focused: true,
             calc,
             dialog: None,
             toast: None,
@@ -136,7 +138,21 @@ impl RicecalcApp {
         skin::apply_visuals(ctx, self.skin, self.dark);
     }
 
-    fn poll_system_scheme(&mut self, ctx: &egui::Context) {
+    /// Re-run rice detection for the `System` skin; repaint only if the skin changed.
+    fn refresh_skin(&mut self, ctx: &egui::Context) {
+        if self.settings.theme != Theme::System {
+            return;
+        }
+        let next = self.settings.theme.resolve(config::detect_rice());
+        if next != self.skin {
+            self.skin = next;
+            self.apply_theme_and_dark(ctx);
+            ctx.request_repaint();
+        }
+    }
+
+    /// Returns true when the desktop colour scheme watcher reported a change.
+    fn poll_system_scheme(&mut self, ctx: &egui::Context) -> bool {
         if let Some(rx) = &self.initial_scheme_rx {
             match rx.try_recv() {
                 Ok(detected) => {
@@ -167,7 +183,9 @@ impl RicecalcApp {
                 self.dark = next;
                 skin::apply_visuals(ctx, self.skin, self.dark);
             }
+            return true;
         }
+        false
     }
 
     fn copy_display(&mut self, ctx: &egui::Context) {
@@ -423,7 +441,11 @@ impl RicecalcApp {
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(self.t("History")).color(p.text).strong());
+                    ui.label(
+                        RichText::new(skin::heading_text(self.skin, self.t("History")))
+                            .color(p.text)
+                            .strong(),
+                    );
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let clear_resp = ui.add_enabled(
                             !self.calc.history.is_empty(),
@@ -459,8 +481,11 @@ impl RicecalcApp {
                                 WidgetInfo::labeled(WidgetType::Button, true, label.clone())
                             });
                             if resp.hovered() {
-                                ui.painter()
-                                    .rect_filled(rect, CornerRadius::same(4), p.hover);
+                                ui.painter().rect_filled(
+                                    rect,
+                                    CornerRadius::same(if p.phantom { 0 } else { 4 }),
+                                    p.hover,
+                                );
                             }
                             ui.painter().text(
                                 Pos2::new(rect.right() - 8.0, rect.top() + 14.0),
@@ -1409,7 +1434,7 @@ impl RicecalcApp {
                         ctx.load_texture("ricecalc-icon", image, egui::TextureOptions::LINEAR)
                     });
                 }
-                egui::Window::new(self.t("About RiceCalc"))
+                egui::Window::new(skin::heading_text(self.skin, self.t("About RiceCalc")))
                     .collapsible(false)
                     .resizable(false)
                     .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
@@ -1438,7 +1463,7 @@ impl RicecalcApp {
                     });
             }
             Dialog::Shortcuts => {
-                egui::Window::new(self.t("Keyboard shortcuts"))
+                egui::Window::new(skin::heading_text(self.skin, self.t("Keyboard shortcuts")))
                     .collapsible(false)
                     .resizable(false)
                     .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
@@ -1485,7 +1510,13 @@ impl RicecalcApp {
 
 impl eframe::App for RicecalcApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.poll_system_scheme(ctx);
+        let scheme_changed = self.poll_system_scheme(ctx);
+        let focused = ctx.input(|i| i.viewport().focused.unwrap_or(self.was_focused));
+        let regained_focus = focused && !self.was_focused;
+        self.was_focused = focused;
+        if scheme_changed || regained_focus {
+            self.refresh_skin(ctx);
+        }
         self.handle_keyboard(ctx);
 
         let p = skin::palette(self.skin, self.dark);
@@ -1507,7 +1538,12 @@ impl eframe::App for RicecalcApp {
                     egui::Order::Foreground,
                     egui::Id::new("rc-toast"),
                 ));
-                painter.rect_filled(pill, CornerRadius::same(6), Color32::from_black_alpha(190));
+                let toast_radius = if p.phantom { 0 } else { 6 };
+                painter.rect_filled(
+                    pill,
+                    CornerRadius::same(toast_radius),
+                    Color32::from_black_alpha(190),
+                );
                 painter.text(
                     pill.center(),
                     Align2::CENTER_CENTER,
@@ -1553,6 +1589,9 @@ fn win_flat_btn(
     resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, a11y.to_owned()));
     let hovered = enabled && resp.hovered();
     let pressed = enabled && resp.is_pointer_button_down_on();
+    if p.phantom {
+        return phantom_btn(ui, rect, resp, label, role, enabled, p, disabled_tip);
+    }
     let (bg, fg) = match (role, p.dark) {
         (WinBtnRole::Accent, _) => (
             if pressed {
@@ -1654,6 +1693,82 @@ fn win_flat_btn(
             ],
             st,
         );
+    } else {
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            label,
+            FontId::proportional(if role == WinBtnRole::Digit {
+                19.0
+            } else {
+                14.5
+            }),
+            fg,
+        );
+    }
+    if !enabled && let Some(tip) = disabled_tip {
+        resp.on_disabled_hover_text(tip)
+    } else {
+        resp
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn phantom_btn(
+    ui: &mut egui::Ui,
+    rect: Rect,
+    resp: egui::Response,
+    label: &str,
+    role: WinBtnRole,
+    enabled: bool,
+    p: Palette,
+    disabled_tip: Option<&str>,
+) -> egui::Response {
+    let hovered = enabled && resp.hovered();
+    let pressed = enabled && resp.is_pointer_button_down_on();
+    let (bg, fg) = if pressed || (role == WinBtnRole::Accent && !hovered) {
+        (p.sel_bg, p.sel_fg)
+    } else if hovered {
+        (p.accent_hover, p.sel_fg)
+    } else if role == WinBtnRole::Digit {
+        (p.panel_bg, p.text)
+    } else {
+        (p.chrome, if enabled { p.text } else { p.subtle })
+    };
+    let width = if role == WinBtnRole::Accent || hovered {
+        2.0_f32
+    } else {
+        1.0_f32
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::ZERO, bg);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::ZERO,
+        Stroke::new(width, p.border),
+        StrokeKind::Inside,
+    );
+    if label == "⌫" {
+        let c = rect.center();
+        let st = Stroke::new(2.0_f32, fg);
+        let pts = vec![
+            Pos2::new(c.x - 10.0, c.y),
+            Pos2::new(c.x - 4.0, c.y - 6.0),
+            Pos2::new(c.x + 9.0, c.y - 6.0),
+            Pos2::new(c.x + 9.0, c.y + 6.0),
+            Pos2::new(c.x - 4.0, c.y + 6.0),
+            Pos2::new(c.x - 10.0, c.y),
+        ];
+        painter.add(egui::Shape::line(pts, st));
+        for (a, b) in [((-1.0, -3.0), (5.0, 3.0)), ((5.0, -3.0), (-1.0, 3.0))] {
+            painter.line_segment(
+                [
+                    Pos2::new(c.x + a.0, c.y + a.1),
+                    Pos2::new(c.x + b.0, c.y + b.1),
+                ],
+                st,
+            );
+        }
     } else {
         painter.text(
             rect.center(),
