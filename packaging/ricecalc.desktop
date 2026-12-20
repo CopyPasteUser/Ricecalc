@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=RiceCalc
+GenericName=Calculator
+GenericName[de]=Rechner
+Comment=A lightweight riceable calculator
+Comment[de]=Ein schlanker, riceable Taschenrechner
+Exec=ricecalc
+Icon=ricecalc
+Terminal=false
+Categories=Utility;Calculator;
+Keywords=calculator;math;arithmetic;scientific;
+StartupNotify=true
+StartupWMClass=ricecalc
