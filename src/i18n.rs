@@ -64,6 +64,7 @@ static German: &[(&str, &str)] = &[
     ("Standard", "Standard"),
     ("Scientific", "Wissenschaftlich"),
     ("History", "Verlauf"),
+    ("Result", "Ergebnis"),
     ("Clear history", "Verlauf löschen"),
     ("No history yet.", "Noch kein Verlauf."),
     ("Copy", "Kopieren"),

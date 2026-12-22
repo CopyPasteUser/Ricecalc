@@ -1,12 +1,14 @@
-//! The egui front end for RiceCalc: four genuinely distinct skins.
+//! The egui front end for RiceCalc: five genuinely distinct skins.
 //!
 //! * Windows 10: Calculator app style (flat grid, memory row, blue `=`, History panel).
 //! * Luna: XP calc.exe style (beige chrome, menu bar, sunken display, 3D bevel buttons).
 //! * Meridian (Mac): macOS Calculator style (round buttons, orange operators, pill `0`).
+//! * Phantom: noir-comic style (own frame, slanted keys, cut display card).
 use crate::{
     calc::{CalcEngine, Op, SciFn},
     config::{self, AngleUnit, Appearance, CalcMode, Language, Settings, Theme},
     i18n::{Lang, shortcut_label, tr},
+    phantom::{self, Tone},
     skin::{self, Palette, rgb},
     system_scheme,
 };
@@ -441,11 +443,13 @@ impl RicecalcApp {
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(skin::heading_text(self.skin, self.t("History")))
-                            .color(p.text)
-                            .strong(),
-                    );
+                    let title = skin::heading_text(self.skin, self.t("History"));
+                    let title = RichText::new(title).color(p.text).strong();
+                    ui.label(if p.phantom {
+                        title.font(phantom::font(ctx, 18.0))
+                    } else {
+                        title
+                    });
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let clear_resp = ui.add_enabled(
                             !self.calc.history.is_empty(),
@@ -503,7 +507,11 @@ impl RicecalcApp {
                                 Pos2::new(rect.right() - 8.0, rect.bottom() - 15.0),
                                 Align2::RIGHT_CENTER,
                                 res_text,
-                                FontId::proportional(18.0),
+                                if p.phantom {
+                                    phantom::font(ctx, 20.0)
+                                } else {
+                                    FontId::proportional(18.0)
+                                },
                                 p.text,
                             );
                             if resp.clicked() {
@@ -617,156 +625,278 @@ impl RicecalcApp {
                         p.text
                     },
                 );
-                ui.add_space(6.0);
+                self.keypad(ui, p);
+            });
+    }
 
-                // Memory row
-                let has_mem = self.calc.has_memory();
-                let mem_w = (avail_w - 20.0) / 5.0;
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 5.0;
-                    for (label, enabled, key, action) in [
-                        ("MC", has_mem, "Memory clear", 0),
-                        ("MR", has_mem, "Memory recall", 1),
-                        ("M+", true, "Memory add", 2),
-                        ("M−", true, "Memory subtract", 3),
-                        ("MS", true, "Memory store", 4),
+    /// Memory row and key grid, shared by the Windows 10 and Phantom skins.
+    fn keypad(&mut self, ui: &mut egui::Ui, p: Palette) {
+        ui.add_space(6.0);
+
+        // Memory row
+        let avail_w = ui.available_width();
+        let has_mem = self.calc.has_memory();
+        let mem_w = (avail_w - 20.0) / 5.0;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 5.0;
+            for (label, enabled, key, action) in [
+                ("MC", has_mem, "Memory clear", 0),
+                ("MR", has_mem, "Memory recall", 1),
+                ("M+", true, "Memory add", 2),
+                ("M−", true, "Memory subtract", 3),
+                ("MS", true, "Memory store", 4),
+            ] {
+                let resp = win_flat_btn(
+                    ui,
+                    Vec2::new(mem_w, 28.0),
+                    label,
+                    WinBtnRole::Func,
+                    enabled,
+                    p,
+                    self.t(key),
+                    if enabled {
+                        None
+                    } else {
+                        Some(self.t("Memory is empty"))
+                    },
+                );
+                if resp.clicked() {
+                    match action {
+                        0 => self.calc.memory_clear(),
+                        1 => self.calc.memory_recall(),
+                        2 => self.calc.memory_add(),
+                        3 => self.calc.memory_sub(),
+                        _ => self.calc.memory_store(),
+                    }
+                }
+            }
+        });
+        ui.add_space(6.0);
+
+        let gap = 5.0;
+        let sci = self.calc.mode == CalcMode::Scientific;
+        let cols = if sci { 5 } else { 4 };
+        let rows = if sci { 7 } else { 6 };
+        let cell_w = (ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32;
+        let cell_h = ((ui.available_height() - gap * (rows as f32 - 1.0)) / rows as f32).max(38.0);
+        let sz = Vec2::new(cell_w, cell_h);
+
+        if sci {
+            let angle_lbl = if self.calc.angle == AngleUnit::Deg {
+                "DEG"
+            } else {
+                "RAD"
+            };
+            let grid: Vec<Vec<(&str, WinBtnRole)>> = vec![
+                vec![
+                    (angle_lbl, WinBtnRole::Func),
+                    ("π", WinBtnRole::Func),
+                    ("e", WinBtnRole::Func),
+                    ("C", WinBtnRole::Func),
+                    ("⌫", WinBtnRole::Func),
+                ],
+                vec![
+                    ("sin", WinBtnRole::Func),
+                    ("cos", WinBtnRole::Func),
+                    ("tan", WinBtnRole::Func),
+                    ("(", WinBtnRole::Func),
+                    (")", WinBtnRole::Func),
+                ],
+                vec![
+                    ("ln", WinBtnRole::Func),
+                    ("log", WinBtnRole::Func),
+                    ("x²", WinBtnRole::Func),
+                    ("√", WinBtnRole::Func),
+                    ("÷", WinBtnRole::Func),
+                ],
+                vec![
+                    ("x^y", WinBtnRole::Func),
+                    ("7", WinBtnRole::Digit),
+                    ("8", WinBtnRole::Digit),
+                    ("9", WinBtnRole::Digit),
+                    ("×", WinBtnRole::Func),
+                ],
+                vec![
+                    ("10^x", WinBtnRole::Func),
+                    ("4", WinBtnRole::Digit),
+                    ("5", WinBtnRole::Digit),
+                    ("6", WinBtnRole::Digit),
+                    ("−", WinBtnRole::Func),
+                ],
+                vec![
+                    ("e^x", WinBtnRole::Func),
+                    ("1", WinBtnRole::Digit),
+                    ("2", WinBtnRole::Digit),
+                    ("3", WinBtnRole::Digit),
+                    ("+", WinBtnRole::Func),
+                ],
+                vec![
+                    ("n!", WinBtnRole::Func),
+                    ("±", WinBtnRole::Digit),
+                    ("0", WinBtnRole::Digit),
+                    (".", WinBtnRole::Digit),
+                    ("=", WinBtnRole::Accent),
+                ],
+            ];
+            self.render_win_grid(ui, &grid, sz, gap, p);
+        } else {
+            let grid: Vec<Vec<(&str, WinBtnRole)>> = vec![
+                vec![
+                    ("%", WinBtnRole::Func),
+                    ("CE", WinBtnRole::Func),
+                    ("C", WinBtnRole::Func),
+                    ("⌫", WinBtnRole::Func),
+                ],
+                vec![
+                    ("1/x", WinBtnRole::Func),
+                    ("x²", WinBtnRole::Func),
+                    ("√", WinBtnRole::Func),
+                    ("÷", WinBtnRole::Func),
+                ],
+                vec![
+                    ("7", WinBtnRole::Digit),
+                    ("8", WinBtnRole::Digit),
+                    ("9", WinBtnRole::Digit),
+                    ("×", WinBtnRole::Func),
+                ],
+                vec![
+                    ("4", WinBtnRole::Digit),
+                    ("5", WinBtnRole::Digit),
+                    ("6", WinBtnRole::Digit),
+                    ("−", WinBtnRole::Func),
+                ],
+                vec![
+                    ("1", WinBtnRole::Digit),
+                    ("2", WinBtnRole::Digit),
+                    ("3", WinBtnRole::Digit),
+                    ("+", WinBtnRole::Func),
+                ],
+                vec![
+                    ("±", WinBtnRole::Digit),
+                    ("0", WinBtnRole::Digit),
+                    (".", WinBtnRole::Digit),
+                    ("=", WinBtnRole::Accent),
+                ],
+            ];
+            self.render_win_grid(ui, &grid, sz, gap, p);
+        }
+    }
+
+    fn show_phantom(&mut self, ctx: &egui::Context, p: Palette) {
+        let sci = self.calc.mode == CalcMode::Scientific;
+        let mode = if sci { "Scientific" } else { "Standard" };
+        phantom::caption(
+            ctx,
+            "RiceCalc",
+            &self.t(mode).to_uppercase(),
+            self.lang == Lang::De,
+        );
+        egui::TopBottomPanel::top("phantom-modes")
+            .exact_height(42.0)
+            .frame(
+                egui::Frame::NONE
+                    .fill(phantom::INK)
+                    .inner_margin(Margin::symmetric(14, 7)),
+            )
+            .show_separator_line(false)
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    for (label, name, target) in [
+                        ("Standard", "Standard mode", CalcMode::Standard),
+                        ("Scientific", "Scientific mode", CalcMode::Scientific),
                     ] {
-                        let resp = win_flat_btn(
-                            ui,
-                            Vec2::new(mem_w, 28.0),
-                            label,
-                            WinBtnRole::Func,
-                            enabled,
-                            p,
-                            self.t(key),
-                            if enabled {
-                                None
-                            } else {
-                                Some(self.t("Memory is empty"))
-                            },
-                        );
-                        if resp.clicked() {
-                            match action {
-                                0 => self.calc.memory_clear(),
-                                1 => self.calc.memory_recall(),
-                                2 => self.calc.memory_add(),
-                                3 => self.calc.memory_sub(),
-                                _ => self.calc.memory_store(),
-                            }
+                        let tone = if self.calc.mode == target {
+                            Tone::Main
+                        } else {
+                            Tone::Light
+                        };
+                        if phantom::button(ui, self.t(label), self.t(name), tone, true).clicked() {
+                            self.set_mode(target);
                         }
                     }
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        let more = phantom::button(ui, "•••", self.t("More"), Tone::Dark, true);
+                        let pop_mod = skin::menu_popup_style(self.skin, self.dark);
+                        egui::Popup::menu(&more).show(|ui| {
+                            pop_mod.apply(ui.style_mut());
+                            self.settings_menu_contents(ctx, ui);
+                        });
+                        let tone = if self.settings.show_history {
+                            Tone::Main
+                        } else {
+                            Tone::Dark
+                        };
+                        let name = self.t("Toggle history");
+                        if phantom::button(ui, self.t("History"), name, tone, true).clicked() {
+                            self.settings.show_history = !self.settings.show_history;
+                            self.save_settings();
+                        }
+                    });
                 });
-                ui.add_space(6.0);
-
-                let gap = 5.0;
-                let sci = self.calc.mode == CalcMode::Scientific;
-                let cols = if sci { 5 } else { 4 };
-                let rows = if sci { 7 } else { 6 };
-                let cell_w = (ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32;
-                let cell_h =
-                    ((ui.available_height() - gap * (rows as f32 - 1.0)) / rows as f32).max(38.0);
-                let sz = Vec2::new(cell_w, cell_h);
-
-                if sci {
-                    let angle_lbl = if self.calc.angle == AngleUnit::Deg {
-                        "DEG"
-                    } else {
-                        "RAD"
-                    };
-                    let grid: Vec<Vec<(&str, WinBtnRole)>> = vec![
-                        vec![
-                            (angle_lbl, WinBtnRole::Func),
-                            ("π", WinBtnRole::Func),
-                            ("e", WinBtnRole::Func),
-                            ("C", WinBtnRole::Func),
-                            ("⌫", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("sin", WinBtnRole::Func),
-                            ("cos", WinBtnRole::Func),
-                            ("tan", WinBtnRole::Func),
-                            ("(", WinBtnRole::Func),
-                            (")", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("ln", WinBtnRole::Func),
-                            ("log", WinBtnRole::Func),
-                            ("x²", WinBtnRole::Func),
-                            ("√", WinBtnRole::Func),
-                            ("÷", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("x^y", WinBtnRole::Func),
-                            ("7", WinBtnRole::Digit),
-                            ("8", WinBtnRole::Digit),
-                            ("9", WinBtnRole::Digit),
-                            ("×", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("10^x", WinBtnRole::Func),
-                            ("4", WinBtnRole::Digit),
-                            ("5", WinBtnRole::Digit),
-                            ("6", WinBtnRole::Digit),
-                            ("−", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("e^x", WinBtnRole::Func),
-                            ("1", WinBtnRole::Digit),
-                            ("2", WinBtnRole::Digit),
-                            ("3", WinBtnRole::Digit),
-                            ("+", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("n!", WinBtnRole::Func),
-                            ("±", WinBtnRole::Digit),
-                            ("0", WinBtnRole::Digit),
-                            (".", WinBtnRole::Digit),
-                            ("=", WinBtnRole::Accent),
-                        ],
-                    ];
-                    self.render_win_grid(ui, &grid, sz, gap, p);
-                } else {
-                    let grid: Vec<Vec<(&str, WinBtnRole)>> = vec![
-                        vec![
-                            ("%", WinBtnRole::Func),
-                            ("CE", WinBtnRole::Func),
-                            ("C", WinBtnRole::Func),
-                            ("⌫", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("1/x", WinBtnRole::Func),
-                            ("x²", WinBtnRole::Func),
-                            ("√", WinBtnRole::Func),
-                            ("÷", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("7", WinBtnRole::Digit),
-                            ("8", WinBtnRole::Digit),
-                            ("9", WinBtnRole::Digit),
-                            ("×", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("4", WinBtnRole::Digit),
-                            ("5", WinBtnRole::Digit),
-                            ("6", WinBtnRole::Digit),
-                            ("−", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("1", WinBtnRole::Digit),
-                            ("2", WinBtnRole::Digit),
-                            ("3", WinBtnRole::Digit),
-                            ("+", WinBtnRole::Func),
-                        ],
-                        vec![
-                            ("±", WinBtnRole::Digit),
-                            ("0", WinBtnRole::Digit),
-                            (".", WinBtnRole::Digit),
-                            ("=", WinBtnRole::Accent),
-                        ],
-                    ];
-                    self.render_win_grid(ui, &grid, sz, gap, p);
-                }
             });
+        if self.settings.show_history {
+            self.show_history_panel(ctx, p);
+        }
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE.inner_margin(Margin::symmetric(14, 12)))
+            .show(ctx, |ui| {
+                phantom::backdrop(
+                    ui.painter(),
+                    ui.max_rect().expand2(Vec2::new(14.0, 12.0)),
+                    p.dark,
+                );
+                let (rect, _) =
+                    ui.allocate_exact_size(Vec2::new(ui.available_width(), 112.0), Sense::hover());
+                let painter = ui.painter();
+                let sheet = Rect::from_min_max(rect.min + Vec2::new(0.0, 8.0), rect.max);
+                phantom::card(painter, sheet, phantom::INK, phantom::PAPER);
+                let corner = sheet.right_top() + Vec2::new(-10.0, 4.0);
+                phantom::star(
+                    painter,
+                    corner,
+                    13.0,
+                    phantom::PAPER,
+                    Stroke::new(2.0_f32, phantom::INK),
+                );
+                phantom::star(painter, corner, 6.0, phantom::RED, Stroke::NONE);
+                let right = sheet.right() - 24.0;
+                let width = sheet.width() - 44.0;
+                let at = Pos2::new(sheet.left() + 12.0, rect.top() + 11.0);
+                let tag = phantom::tag(
+                    painter,
+                    at,
+                    self.t("Result"),
+                    11.0,
+                    phantom::PAPER,
+                    phantom::INK,
+                );
+                phantom::text(
+                    painter,
+                    Pos2::new(right, sheet.top() + 24.0),
+                    Align2::RIGHT_CENTER,
+                    &self.calc.expr_line,
+                    FontId::proportional(13.0),
+                    Color32::from_gray(0xB8),
+                    right - tag.right() - 10.0,
+                );
+                let display = self.localized_display();
+                let color = if self.calc.error.is_some() {
+                    phantom::RED_HOT
+                } else {
+                    phantom::PAPER
+                };
+                phantom::text(
+                    painter,
+                    Pos2::new(right, sheet.top() + 61.0),
+                    Align2::RIGHT_CENTER,
+                    &display,
+                    phantom::fitted(ctx, &display, 50.0, width),
+                    color,
+                    width,
+                );
+                self.keypad(ui, p);
+            });
+        phantom::edges(ctx);
     }
 
     fn render_win_grid(
@@ -1452,11 +1582,19 @@ impl RicecalcApp {
                             ui.label(
                                 RichText::new(format!("RiceCalc {}", env!("CARGO_PKG_VERSION")))
                                     .strong()
+                                    .color(p.text)
                                     .size(16.0),
                             );
                             ui.label(self.t("A small riceable calculator for RiceBowl."));
                             ui.add_space(10.0);
-                            if ui.button(self.t("OK")).clicked() {
+                            if phantom::dialog_button(
+                                ui,
+                                self.skin == Theme::Phantom,
+                                self.t("OK"),
+                                true,
+                            )
+                            .clicked()
+                            {
                                 keep = false;
                             }
                         });
@@ -1490,13 +1628,25 @@ impl RicecalcApp {
                                     ("Ctrl+H", "Toggle history"),
                                     ("Ctrl+Q", "Quit"),
                                 ] {
-                                    ui.label(RichText::new(self.sc(k)).monospace().strong());
+                                    ui.label(
+                                        RichText::new(self.sc(k))
+                                            .monospace()
+                                            .strong()
+                                            .color(p.text),
+                                    );
                                     ui.label(self.t(desc));
                                     ui.end_row();
                                 }
                             });
                         ui.add_space(10.0);
-                        if ui.button(self.t("Close")).clicked() {
+                        if phantom::dialog_button(
+                            ui,
+                            self.skin == Theme::Phantom,
+                            self.t("Close"),
+                            false,
+                        )
+                        .clicked()
+                        {
                             keep = false;
                         }
                     });
@@ -1509,6 +1659,10 @@ impl RicecalcApp {
 }
 
 impl eframe::App for RicecalcApp {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        phantom::fix_input(ctx, raw);
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let scheme_changed = self.poll_system_scheme(ctx);
         let focused = ctx.input(|i| i.viewport().focused.unwrap_or(self.was_focused));
@@ -1518,11 +1672,13 @@ impl eframe::App for RicecalcApp {
             self.refresh_skin(ctx);
         }
         self.handle_keyboard(ctx);
+        phantom::sync_frame(ctx, self.skin == Theme::Phantom);
 
         let p = skin::palette(self.skin, self.dark);
         match self.skin {
             Theme::Luna => self.show_luna(ctx, p),
             Theme::Macos => self.show_meridian(ctx, p),
+            Theme::Phantom => self.show_phantom(ctx, p),
             _ => self.show_win10(ctx, p),
         }
         self.show_dialogs(ctx, p);
@@ -1590,7 +1746,7 @@ fn win_flat_btn(
     let hovered = enabled && resp.hovered();
     let pressed = enabled && resp.is_pointer_button_down_on();
     if p.phantom {
-        return phantom_btn(ui, rect, resp, label, role, enabled, p, disabled_tip);
+        return phantom_btn(ui, rect, resp, label, role, enabled, disabled_tip);
     }
     let (bg, fg) = match (role, p.dark) {
         (WinBtnRole::Accent, _) => (
@@ -1721,35 +1877,17 @@ fn phantom_btn(
     label: &str,
     role: WinBtnRole,
     enabled: bool,
-    p: Palette,
     disabled_tip: Option<&str>,
 ) -> egui::Response {
-    let hovered = enabled && resp.hovered();
-    let pressed = enabled && resp.is_pointer_button_down_on();
-    let (bg, fg) = if pressed || (role == WinBtnRole::Accent && !hovered) {
-        (p.sel_bg, p.sel_fg)
-    } else if hovered {
-        (p.accent_hover, p.sel_fg)
-    } else if role == WinBtnRole::Digit {
-        (p.panel_bg, p.text)
-    } else {
-        (p.chrome, if enabled { p.text } else { p.subtle })
+    let tone = match role {
+        WinBtnRole::Accent => Tone::Main,
+        WinBtnRole::Digit => Tone::Dark,
+        WinBtnRole::Func => Tone::Light,
     };
-    let width = if role == WinBtnRole::Accent || hovered {
-        2.0_f32
-    } else {
-        1.0_f32
-    };
+    let (body, fg) = phantom::plate(ui.painter(), rect, &resp, tone, enabled);
     let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::ZERO, bg);
-    painter.rect_stroke(
-        rect,
-        CornerRadius::ZERO,
-        Stroke::new(width, p.border),
-        StrokeKind::Inside,
-    );
     if label == "⌫" {
-        let c = rect.center();
+        let c = body.center();
         let st = Stroke::new(2.0_f32, fg);
         let pts = vec![
             Pos2::new(c.x - 10.0, c.y),
@@ -1770,15 +1908,16 @@ fn phantom_btn(
             );
         }
     } else {
+        let size = match label {
+            "÷" | "×" | "−" | "+" | "=" | "±" | "." | "," => 34.0,
+            _ if role == WinBtnRole::Digit => 24.0,
+            _ => 17.0,
+        };
         painter.text(
-            rect.center(),
+            body.center(),
             Align2::CENTER_CENTER,
             label,
-            FontId::proportional(if role == WinBtnRole::Digit {
-                19.0
-            } else {
-                14.5
-            }),
+            phantom::fitted(ui.ctx(), label, size, body.width() * 0.76),
             fg,
         );
     }
