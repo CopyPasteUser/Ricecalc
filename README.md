@@ -15,9 +15,9 @@ of [RiceBowl](https://github.com/CopyPasteUser/Ricebowl) and works fine without 
 
 </div>
 
-| Windows 10 | XP Luna |
+| Cobalt | Luna |
 | :---: | :---: |
-| [![RiceCalc in the Windows 10 look](docs/screenshots/windows10.png)](docs/screenshots/windows10.png) | [![RiceCalc in the XP Luna look](docs/screenshots/luna.png)](docs/screenshots/luna.png) |
+| [![RiceCalc in the Cobalt look](docs/screenshots/windows10.png)](docs/screenshots/windows10.png) | [![RiceCalc in the Luna look](docs/screenshots/luna.png)](docs/screenshots/luna.png) |
 | **Meridian (macOS-like)** | **Phantom** |
 | [![RiceCalc in the Meridian look](docs/screenshots/macos.png)](docs/screenshots/macos.png) | [![RiceCalc in the Phantom look](docs/screenshots/phantom.png)](docs/screenshots/phantom.png) |
 
@@ -86,7 +86,7 @@ Labels show `Ctrl` (German UI shows `Strg` / `Umschalt` / `Entf`).
 
 ## Skins
 
-- **Windows 10**: Calculator app style — flat modern keypad, mode switcher, memory row, blue
+- **Cobalt** ("Windows 10" in the theme menu): Calculator app style — flat modern keypad, mode switcher, memory row, blue
   `=` button, vector Backspace icon and collapsible History panel. Complete light and dark palettes.
 - **Luna**: XP `calc.exe` style — beige menu bar (`Edit` / `View` / `Help`), sunken white
   display, sunken `M` box, 3D bevel raised buttons with blue digits and dark-red operators. Stays
@@ -97,7 +97,7 @@ Labels show `Ctrl` (German UI shows `Strg` / `Umschalt` / `Entf`).
   slanted controls.
 - **System**: follows the active RiceBowl rice live: explicit `RICEBOWL_RICE` / `RICEBOWL_THEME`,
   then `base_theme` from `RICEBOWL_RICEFIELD_THEME_FILE`, then `RICEBOWL_DE_RECIPE`, falling back
-  to Windows 10.
+  to Cobalt.
 
 ## Configuration
 
