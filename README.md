@@ -4,27 +4,24 @@
 
 # RiceCalc
 
-**A small Rust calculator with three desktop personalities.**
+**A small calculator with four desktop looks.**
 
-A lightweight Linux calculator (Rust + egui) that looks like Windows 10 Calculator, XP
-`calc.exe` or the macOS Calculator, and follows the rice of
-[RiceBowl](https://github.com/CopyPasteUser/Ricebowl).
-Part of the Riceware suite, next to [RiceField](https://github.com/CopyPasteUser/Ricefield),
-[Taskotto](https://github.com/CopyPasteUser/Taskotto),
-[Ricepaper](https://github.com/CopyPasteUser/Ricepaper) and
-[RiceView](https://github.com/CopyPasteUser/Riceview).
+Exact decimal arithmetic, a scientific mode and history. Written in Rust (egui); follows the rice
+of [RiceBowl](https://github.com/CopyPasteUser/Ricebowl) and works fine without it.
 
-[Features](#features) - [Skins](#skins) - [Shortcuts](#shortcuts) - [Install](#install) - [Configuration](#configuration)
+[Features](#features) · [Install](#install) · [Shortcuts](#shortcuts) · [Skins](#skins) · [Configuration](#configuration)
 
-**Linux** - **X11 and Wayland** - **MIT licensed**
+**Linux** · **X11 and Wayland** · **MIT licensed**
 
 </div>
 
-| Windows 10 | XP Luna | macOS |
-| :---: | :---: | :---: |
-| [![Windows 10 skin](docs/screenshots/windows10.png)](docs/screenshots/windows10.png) | [![XP Luna skin](docs/screenshots/luna.png)](docs/screenshots/luna.png) | [![macOS skin](docs/screenshots/macos.png)](docs/screenshots/macos.png) |
+| Windows 10 | XP Luna |
+| :---: | :---: |
+| [![RiceCalc in the Windows 10 look](docs/screenshots/windows10.png)](docs/screenshots/windows10.png) | [![RiceCalc in the XP Luna look](docs/screenshots/luna.png)](docs/screenshots/luna.png) |
+| **Meridian (macOS-like)** | **Phantom** |
+| [![RiceCalc in the Meridian look](docs/screenshots/macos.png)](docs/screenshots/macos.png) | [![RiceCalc in the Phantom look](docs/screenshots/phantom.png)](docs/screenshots/phantom.png) |
 
-Every picture is an unedited capture of the running app.
+<sub>Captures of the running app under RiceBowl, 22 December 2026, with example files.</sub>
 
 ## Features
 
@@ -52,6 +49,19 @@ Every picture is an unedited capture of the running app.
 - **Fast startup:** fonts and the initial portal check run off the first frame (~65 ms median
   to first frame on live Wayland in release mode).
 
+## Install
+
+Needs a current [Rust toolchain](https://rustup.rs/) and an X11 or Wayland session.
+
+```bash
+git clone https://github.com/CopyPasteUser/Ricecalc.git
+cd Ricecalc
+./install.sh     # cargo install to ~/.cargo/bin, desktop entry and icons in ~/.local/share
+ricecalc
+```
+
+Develop with `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`.
+
 ## Shortcuts
 
 Labels show `Ctrl` (German UI shows `Strg` / `Umschalt` / `Entf`).
@@ -77,42 +87,32 @@ Labels show `Ctrl` (German UI shows `Strg` / `Umschalt` / `Entf`).
 - **Luna**: XP `calc.exe` style — beige menu bar (`Edit` / `View` / `Help`), sunken white
   display, sunken `M` box, 3D bevel raised buttons with blue digits and dark-red operators. Stays
   light, like XP.
-- **Mac (Meridian)**: macOS Calculator style — round circular buttons, double-wide pill `0`,
+- **Meridian (macOS-like)**: macOS Calculator style — round circular buttons, double-wide pill `0`,
   warm orange operators (`÷`, `×`, `−`, `+`, `=`) and crisp light/dark palettes.
+- **Phantom**: original red, black and white comic look with its own title bar, window buttons and
+  slanted controls.
 - **System**: follows the active RiceBowl rice live: explicit `RICEBOWL_RICE` / `RICEBOWL_THEME`,
   then `base_theme` from `RICEBOWL_RICEFIELD_THEME_FILE`, then `RICEBOWL_DE_RECIPE`, falling back
   to Windows 10.
-
-### What is approximate
-
-The skins are original drawings that imitate the layout and colours of their models. They do not
-use any Microsoft or Apple assets, fonts or logos, and they are not pixel-exact copies.
-Window title bars and window buttons come from the compositor (the rice), not from RiceCalc.
-While Standard mode uses exact decimal arithmetic (`rust_decimal`), Scientific mode evaluates
-expressions in `f64` formatted to 12 significant digits. Programmer, date-calculation and unit
-converter modes are not included in v1.
-
-## Install
-
-Needs a current [Rust toolchain](https://rustup.rs/) and an X11 or Wayland session.
-
-```bash
-git clone https://github.com/CopyPasteUser/Ricecalc.git
-cd Ricecalc
-./install.sh     # cargo install to ~/.cargo/bin, desktop entry and icons in ~/.local/share
-ricecalc
-```
-
-Develop with `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`.
 
 ## Configuration
 
 Settings live in `~/.config/ricecalc/config.toml` (skin, language, appearance, mode, angle unit,
 history visibility).
-Environment overrides: `RICEBOWL_RICE=<windows10|luna|macos>` selects a skin;
+Environment overrides: `RICEBOWL_RICE=<windows10|luna|macos|phantom>` selects a skin;
 `RICEBOWL_COLOR_SCHEME=prefer-dark` requests dark mode while Appearance is set to Automatic.
 
-## Dependencies
+## Limits
+
+The skins are original drawings that imitate the layout and colours of their models. They do not
+use any Microsoft or Apple assets, fonts or logos, and they are not pixel-exact copies.
+Window title bars and buttons come from the compositor, except in Phantom, where RiceCalc draws its own.
+While Standard mode uses exact decimal arithmetic (`rust_decimal`), Scientific mode evaluates
+expressions in `f64` formatted to 12 significant digits. Programmer, date-calculation and unit
+converter modes are not included in v1.
+
+<details>
+<summary><b>Dependencies</b></summary>
 
 No GTK dependency is pulled in.
 
@@ -120,6 +120,14 @@ No GTK dependency is pulled in.
 - `rust_decimal` 1 — exact base-10 arithmetic for Standard mode.
 - `libc` 0.2 — `PR_SET_PDEATHSIG` for the `gdbus monitor` child in `system_scheme.rs`.
 - `serde` / `toml` — configuration persistence.
+
+</details>
+
+## Riceware
+
+RiceCalc is part of the Riceware suite for [RiceBowl](https://github.com/CopyPasteUser/Ricebowl):
+[RiceField](https://github.com/CopyPasteUser/Ricefield) · [Taskotto](https://github.com/CopyPasteUser/Taskotto) · [Ricepaper](https://github.com/CopyPasteUser/Ricepaper) ·
+[RiceView](https://github.com/CopyPasteUser/Riceview) · [RiceBale](https://github.com/CopyPasteUser/Ricebale) · [RiceSack](https://github.com/CopyPasteUser/Ricesack)
 
 ## License
 
